@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#f3ebdc">
+<link rel="icon" href="/icon.png">
+<title>手機鏡頭</title>
+<style>
+@font-face{font-family:"PhoneCam Thin";src:url(/a/thin.woff2)}
+@font-face{font-family:"PhoneCam Text";src:url(/a/text.woff2)}
+:root{--cream:#f3ebdc;--ice:#d0e0e6;--sky:#a6c5dd;--steel:#8ca2ca;--blue:#44659c;--navy:#1a2641;--gap:5px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:var(--cream);color:var(--navy);font:18px/1.5 "PhoneCam Text",system-ui,sans-serif;letter-spacing:.03em;overflow:hidden;overscroll-behavior:none}
+body{display:flex;flex-direction:column;gap:var(--gap);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{display:flex;align-items:center;gap:12px;padding:12px 20px;min-height:60px;background:var(--navy);color:var(--cream);order:2}
+#lamp{width:10px;height:10px;border-radius:50%;background:#e0656c;flex:none;display:none}
+body.live #lamp{display:block}
+#state{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rate{color:#cbd7e2;font-size:16px;font-variant-numeric:tabular-nums}
+main{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;container-type:size;background:var(--blue);order:1}
+#c{display:block;width:min(100cqw,177.78cqh);aspect-ratio:16/9;background:#000}
+video{position:absolute;width:2px;height:2px;opacity:.01;pointer-events:none}
+nav{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:var(--gap);order:3}
+button{font:inherit;color:inherit;letter-spacing:inherit;border:0;border-radius:0;background:none;cursor:pointer}
+nav button{min-height:68px;padding:4px;background:var(--ice)}
+nav button:nth-of-type(odd){background:var(--sky)}
+nav button[aria-pressed=true]{background:var(--navy);color:var(--cream)}
+nav button[hidden]{display:none}
+button:focus-visible{outline:3px solid var(--navy);outline-offset:-3px}
+#app[hidden]{display:none}
+#app{order:4;background:var(--blue);color:var(--cream);text-align:center;text-decoration:none;padding:14px 16px}
+#msg{position:absolute;inset:0;display:none;flex-direction:column;background:var(--cream)}
+#msg.on{display:flex}
+#art{position:relative;flex:1;min-height:0;background:var(--blue);overflow:hidden}
+#art canvas{position:absolute;inset:0;width:100%;height:100%}
+#mt{font-family:"PhoneCam Thin",system-ui,sans-serif;font-weight:400;font-size:clamp(36px,11.5vw,60px);line-height:1.1;letter-spacing:0;margin:0;padding:18px 20px 8px;color:var(--blue);text-wrap:balance}
+#mp{margin:0;padding:0 20px 18px}
+#msg button{background:var(--blue);color:var(--cream);padding:16px;font-size:20px}
+#dark{position:fixed;inset:0;background:#000;display:none;align-items:center;justify-content:center;color:#55524c;z-index:5;width:100%}
+#dark.on{display:flex}
+@media (orientation:landscape) and (max-height:520px){
+  body{display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) 148px}
+  main{grid-area:1/1/4/2}
+  header{grid-area:1/2;padding:8px 12px;flex-wrap:wrap;gap:0 8px}
+  #state{white-space:normal}
+  nav{grid-area:2/2;grid-auto-flow:row;grid-auto-columns:auto;grid-auto-rows:1fr}
+  nav button{min-height:0}
+  #app{grid-area:3/2;padding:8px;font-size:15px;letter-spacing:0}
+  #msg{flex-direction:row;flex-wrap:wrap;align-content:center}
+  #art{display:none}
+  #mt,#mp,#msg button{width:100%}
+}
+</style>
+</head>
+<body>
+<header><span id="lamp"></span><span id="state" role="status">正在開啟鏡頭</span><span id="rate"></span></header>
+<main>
+  <video id="v" playsinline muted></video>
+  <canvas id="c" width="1280" height="720"></canvas>
+  <div id="msg"><div id="art"><canvas id="brow" aria-hidden="true"></canvas></div><h1 id="mt"></h1><p id="mp"></p><button id="mb"></button></div>
+</main>
+<nav>
+  <button id="flip">換鏡頭</button>
+  <button id="torch" aria-pressed="false" hidden>補光燈</button>
+  <button id="rot">旋轉</button>
+  <button id="pause" aria-pressed="false">暫停</button>
+  <button id="dim">螢幕變黑</button>
+</nav>
+<a id="app" href="https://github.com/LectorLector/PhoneCam/releases/latest/download/PhoneCam.apk">裝 App 就能關掉螢幕</a>
+<button id="dark">傳送中，點一下恢復畫面</button>
+<script src="/a/lines.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const key = new URLSearchParams(location.search).get('k') || '';
+const session = [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
+const video = $('v'), canvas = $('c'), ctx = canvas.getContext('2d', {alpha: false, desynchronized: false});
+const MAX_INFLIGHT = 3;
+
+let S = null;            // settings, owned by the computer
+let stream = null, track = null, opened = '';
+let linked = false, stopped = false, opening = false;
+let seq = 0, inflight = 0, lastShot = 0, quality = 80;
+let sent = 0, skipped = 0, lastReply = 0;
+let wake = null;
+
+function head(extra) { return Object.assign({'X-Key': key, 'X-Session': session}, extra); }
+
+async function call(path, body, extra) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 6000);
+  try {
+    const r = await fetch(path, {method: 'POST', headers: head(extra), body, signal: ctl.signal, cache: 'no-store'});
+    if (r.status === 409) { taken(); throw new Error('taken'); }
+    if (r.status === 410) { linked = false; throw new Error('hello'); }
+    if (r.status === 403) { fatal('這個連結已經失效', '請用電腦上「手機鏡頭」視窗裡的 QR code 重新掃描。'); throw new Error('key'); }
+    if (!r.ok) throw new Error('http ' + r.status);
+    const s = await r.json();
+    lastReply = performance.now();
+    return s;
+  } finally { clearTimeout(t); }
+}
+
+// ---- messages ----
+function show(title, text, label, act) {
+  $('rate').textContent = '';
+  $('mt').textContent = title; $('mp').textContent = text;
+  $('mb').textContent = label || ''; $('mb').hidden = !label; $('mb').onclick = act || null;
+  $('msg').classList.add('on');
+}
+function hide() { $('msg').classList.remove('on'); }
+function state(t) { if ($('state').textContent !== t) $('state').textContent = t; }
+function fatal(t, p) { stopped = true; closeCam(); document.body.classList.remove('live'); state('已停止'); show(t, p); }
+function taken() {
+  if (stopped) return;
+  stopped = true; linked = false; closeCam(); document.body.classList.remove('live'); state('已中斷');
+  show('另一支手機接手了', '電腦一次只能接一支手機的畫面。', '改用這支手機', () => { stopped = false; hide(); start(); });
+}
+
+// ---- camera ----
+function closeCam() {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = track = null; opened = '';
+}
+function want(s) { return [s.device || s.facing, s.height, s.fps].join('|'); }
+
+async function openCam(s) {
+  if (opening) return;
+  opening = true;
+  const target = want(s);
+  try {
+    closeCam();
+    const size = {width: {ideal: s.height === 1080 ? 1920 : 1280}, height: {ideal: s.height}, frameRate: {ideal: s.fps}};
+    const pick = s.device ? {deviceId: {exact: s.device}} : {facingMode: {ideal: s.facing}};
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({audio: false, video: {...size, ...pick}});
+    } catch (e) {
+      if (!s.device || e.name === 'NotAllowedError') throw e;
+      stream = await navigator.mediaDevices.getUserMedia({audio: false, video: {...size, facingMode: {ideal: s.facing}}});
+    }
+    track = stream.getVideoTracks()[0];
+    track.addEventListener('ended', () => { opened = ''; });
+    video.srcObject = stream;
+    await video.play();
+    opened = target; applied = '';
+    hide();
+  } catch (e) {
+    if (stopped) return;
+    opened = '';
+    const text = {
+      NotAllowedError: ['需要相機權限', '請允許這個網頁使用相機。如果之前按過拒絕，點網址列左邊的圖示，把「相機」改成允許。'],
+      NotReadableError: ['相機正被別的 App 使用', '關掉其他正在用相機的 App 再試一次。'],
+      NotFoundError: ['找不到相機', '這支裝置沒有可以使用的鏡頭。'],
+    }[e.name] || ['相機開不起來', e.message || String(e)];
+    state('鏡頭沒有開啟');
+    cooldown = Infinity;
+    show(text[0], text[1], '再試一次', () => { cooldown = 0; hide(); });
+    return;
+  } finally { opening = false; }
+  try { await report(); } catch {} // housekeeping tries again
+}
+let cooldown = 0, applied = '';
+
+async function report() {
+  const cams = [];
+  const all = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+  const count = {};
+  const name = l => /front|前/i.test(l) ? 'user' : /back|rear|後|后/i.test(l) ? 'environment' : '';
+  for (const d of all) {
+    const f = name(d.label), base = f === 'user' ? '前鏡頭' : f ? '後鏡頭' : '鏡頭';
+    count[base] = (count[base] || 0) + 1;
+    cams.push({id: d.deviceId, facing: f, base, n: count[base]});
+  }
+  const c = track && track.getCapabilities ? track.getCapabilities() : {};
+  const set = track ? track.getSettings() : {};
+  const ua = navigator.userAgentData;
+  let model = (navigator.userAgent.match(/Android [^;]+; ([^;)]+)/) || [])[1] || '';
+  if (ua && ua.getHighEntropyValues) { try { model = (await ua.getHighEntropyValues(['model'])).model || model; } catch {} }
+  if (/^K$/.test(model)) model = '';
+  $('torch').hidden = !c.torch;
+  const caps = {
+    name: model || (/iPhone|iPad/.exec(navigator.userAgent) || ['手機'])[0],
+    cameras: cams.map(x => ({id: x.id, facing: x.facing, label: x.base + (count[x.base] > 1 ? ' ' + x.n : '')})),
+    zoomMin: c.zoom ? c.zoom.min : 0, zoomMax: c.zoom ? c.zoom.max : 0, torch: !!c.torch,
+    hidden: document.hidden, current: set.deviceId || '',
+  };
+  const s = await call('/hello', JSON.stringify(caps), linked ? {'X-Update': '1'} : {});
+  linked = true;
+  accept(s);
+}
+
+async function applyTrack(s) {
+  if (!track || !track.getCapabilities) return;
+  const c = track.getCapabilities(), adv = {};
+  if (c.zoom) adv.zoom = Math.min(Math.max(s.zoom, c.zoom.min), c.zoom.max);
+  if (c.torch) adv.torch = s.torch;
+  const k = JSON.stringify(adv);
+  if (k === applied || k === '{}') return;
+  applied = k;
+  try { await track.applyConstraints({advanced: [adv]}); } catch {}
+}
+
+function accept(s) {
+  if (!s || !s.version || (S && s.version < S.version)) return;
+  if (!S.version || S.quality !== s.quality) quality = s.quality;
+  S = s;
+  const h = s.height, w = h * 16 / 9;
+  if (canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  $('pause').setAttribute('aria-pressed', s.paused);
+  $('torch').setAttribute('aria-pressed', s.torch);
+  applyTrack(s);
+}
+
+async function change(patch) {
+  try { accept(await call('/settings', JSON.stringify(patch))); } catch {}
+}
+
+// ---- sending ----
+function draw() {
+  const vw = video.videoWidth, vh = video.videoHeight;
+  if (!vw) return false;
+  const W = canvas.width, H = canvas.height, turned = S.rotate % 180 !== 0;
+  const iw = turned ? vh : vw, ih = turned ? vw : vh;
+  const k = S.fill ? Math.max(W / iw, H / ih) : Math.min(W / iw, H / ih);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (iw * k < W - 1 || ih * k < H - 1) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); }
+  ctx.translate(W / 2, H / 2);
+  if (S.mirror) ctx.scale(-1, 1);
+  ctx.rotate(S.rotate * Math.PI / 180);
+  ctx.drawImage(video, -vw * k / 2, -vh * k / 2, vw * k, vh * k);
+  return true;
+}
+
+function shoot(now) {
+  if (stopped || !linked || !S || !track || S.paused || document.hidden) return;
+  // A little slack, or a 30 fps camera would be thinned to 15 by timer jitter.
+  if (now - lastShot < 1000 / S.fps - 6) return;
+  if (inflight >= MAX_INFLIGHT) { skipped++; return; }
+  if (!draw()) return;
+  lastShot = now; inflight++;
+  const n = ++seq;
+  canvas.toBlob(async blob => {
+    try {
+      if (!blob) return;
+      const s = await call('/frame', blob, {'X-Seq': String(n)});
+      sent++; accept(s);
+    } catch {} finally { inflight--; }
+  }, 'image/jpeg', quality / 100);
+}
+
+const perFrame = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
+function pump(now) {
+  shoot(now);
+  perFrame ? video.requestVideoFrameCallback(pump) : requestAnimationFrame(pump);
+}
+
+// ---- housekeeping, twice a second ----
+let tick = 0, polling = false, retry = 0;
+async function housekeeping() {
+  if (stopped) return;
+  const now = performance.now();
+  if (!document.hidden && S && !opening && now > cooldown && opened !== want(S)) openCam(S);
+  if (linked && S && (S.paused || now - lastReply > 1200) && !polling) {
+    polling = true;
+    try { accept(await call('/poll', '')); } catch {} finally { polling = false; }
+  }
+  if (!linked && !opening && track && !polling && now > retry) {
+    polling = true;
+    retry = now + 1000;
+    try { await report(); } catch {} finally { polling = false; }
+  }
+  const ok = linked && now - lastReply < 3000, live = ok && track && S && !S.paused;
+  document.body.classList.toggle('live', !!live);
+  if (!ok && track) state('連不到電腦，正在重試');
+  else if (live) state('正在傳到電腦');
+  else if (ok && S.paused) state('已暫停');
+  if (++tick % 4 === 0) {
+    $('rate').textContent = live ? Math.round(sent / 2) + ' fps' : '';
+    // Trade sharpness for smoothness when the link cannot keep up.
+    if (S && live) {
+      if (skipped > sent * .25) quality = Math.max(40, quality - 8);
+      else if (!skipped) quality = Math.min(S.quality, quality + 3);
+    }
+    sent = skipped = 0;
+  }
+  if (!wake && !document.hidden && navigator.wakeLock) {
+    try { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } catch {}
+  }
+}
+
+function start() {
+  linked = false;
+  if (!S) S = {version: 0, facing: 'environment', device: '', height: 720, fps: 30, quality: 80, zoom: 1, rotate: 0};
+  openCam(S);
+}
+
+$('flip').onclick = () => change({device: '', zoom: 1, torch: false, facing: S.facing === 'user' ? 'environment' : 'user'});
+$('torch').onclick = () => change({torch: !S.torch});
+$('rot').onclick = () => change({rotate: (S.rotate + 90) % 360});
+$('pause').onclick = () => change({paused: !S.paused});
+$('dim').onclick = () => $('dark').classList.add('on');
+$('dark').onclick = () => $('dark').classList.remove('on');
+document.addEventListener('visibilitychange', () => {
+  if (stopped) return;
+  if (linked) fetch('/visible', {method: 'POST', keepalive: true, headers: head(), body: document.hidden ? '0' : '1'}).catch(() => {});
+  if (document.hidden) closeCam();
+});
+addEventListener('pagehide', () => { fetch('/bye', {method: 'POST', keepalive: true, headers: head(), body: ''}).catch(() => {}); linked = false; });
+addEventListener('pageshow', e => { if (e.persisted && !stopped) start(); });
+
+if (!key) fatal('缺少連線資料', '請用電腦上「手機鏡頭」視窗裡的 QR code 開啟這一頁。');
+else if (!navigator.mediaDevices) fatal('這個瀏覽器不能用相機', '請改用 Chrome 開啟。如果是從 LINE 或其他 App 裡開的，請選「用瀏覽器開啟」。');
+else { start(); setInterval(housekeeping, 500); pump(performance.now()); }
+$('app').hidden = !/Android/.test(navigator.userAgent);
+new Lines($('brow'), {src: '/a/brow.webp', ink: '#f3ebdc', pitch: 4, zoom: 1.05, at: [.5, .55]});
+</script>
+</body>
+</html>

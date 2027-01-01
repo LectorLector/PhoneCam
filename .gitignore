@@ -1,0 +1,9 @@
+/PhoneCam.exe
+/phonecam
+/assets/PhoneCam.apk
+*.jks
+*.password
+local.properties
+.gradle/
+build/
+__pycache__/

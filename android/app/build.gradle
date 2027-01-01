@@ -1,0 +1,52 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.lector.phonecam'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.lector.phonecam'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.1.0'
+    }
+    // The release key lives outside the repository. Without it the build is unsigned.
+    def keys = System.getenv('PHONECAM_KEYSTORE')
+    if (keys) {
+        signingConfigs {
+            release {
+                storeFile file(keys)
+                storePassword System.getenv('PHONECAM_KEYSTORE_PASSWORD')
+                keyAlias 'phonecam'
+                keyPassword System.getenv('PHONECAM_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            if (keys) signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    testOptions {
+        unitTests.returnDefaultValues = true
+        unitTests.includeAndroidResources = true
+        unitTests.all {
+            maxHeapSize = '2g'
+            ['robolectric.dependency.repo.url', 'robolectric.dependency.repo.id'].each { k -> if (System.getProperty(k)) systemProperty k, System.getProperty(k) }
+        }
+    }
+}
+
+dependencies {
+    implementation 'com.google.zxing:core:3.5.3'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+    testImplementation 'org.json:json:20240303'
+}

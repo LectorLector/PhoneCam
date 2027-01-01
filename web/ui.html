@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>手機鏡頭</title>
+<style>
+@font-face{font-family:"PhoneCam Thin";src:url(a/thin.woff2)}
+@font-face{font-family:"PhoneCam Text";src:url(a/text.woff2)}
+:root{--cream:#f3ebdc;--paper:#faf6ed;--ice:#d0e0e6;--sky:#a6c5dd;--steel:#8ca2ca;--blue:#44659c;--deep:#214b70;--navy:#1a2641;--soft:#46546a;--red:#c4434d;--gap:6px}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--cream);color:var(--navy);font:18px/1.5 "PhoneCam Text","Microsoft JhengHei UI",sans-serif;letter-spacing:.03em;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr) 372px;gap:var(--gap);overflow:hidden;user-select:none}
+button,select,input{font:inherit;color:inherit;letter-spacing:inherit}
+button{cursor:pointer;border:0;border-radius:0}
+:focus-visible{outline:3px solid var(--navy);outline-offset:-3px}
+[hidden]{display:none!important}
+.thin{font-family:"PhoneCam Thin","Microsoft JhengHei UI Light",sans-serif;font-weight:400;line-height:1;letter-spacing:.01em}
+
+#stage{position:relative;background:var(--blue);overflow:hidden;min-height:0}
+#stage canvas,.art canvas{position:absolute;inset:0;width:100%;height:100%}
+#pic{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:var(--navy)}
+#et{position:absolute;left:0;bottom:0;margin:0;padding:20px 30px 20px 24px;background:var(--cream);color:var(--blue);font-size:clamp(44px,7.4vw,104px);border:solid var(--cream);border-width:var(--gap) var(--gap) 0 0}
+
+#bar{display:flex;gap:var(--gap);min-height:76px}
+#use{flex:1;min-width:0;background:var(--navy);color:var(--cream);display:flex;align-items:center;gap:14px;padding:12px 22px}
+#lamp{width:12px;height:12px;border-radius:50%;background:#e0656c;flex:none;display:none}
+.on #lamp{display:block}
+#link{flex:none;background:var(--sky);display:flex;align-items:center;padding:12px 22px;font-variant-numeric:tabular-nums}
+#link:empty{display:none}
+
+aside{grid-row:1/3;grid-column:2;display:flex;flex-direction:column;min-height:0;gap:var(--gap)}
+.tabs,.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:var(--gap)}
+.tabs button{background:var(--sky);height:64px;font-size:21px}
+.tabs button:hover{background:var(--ice)}
+.tabs button[aria-selected=true]{background:var(--navy);color:var(--cream)}
+.page{flex:1;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--steel) transparent;display:flex;flex-direction:column;gap:var(--gap)}
+.pad{background:var(--paper);padding:20px 22px;flex:1}
+.seg button{background:var(--ice);padding:11px 4px}
+.seg button:hover{background:var(--sky)}
+.seg button[aria-pressed=true]{background:var(--blue);color:var(--cream)}
+.art{position:relative;background:var(--ice);height:132px;flex:none;overflow:hidden}
+.code{display:block;width:232px;height:232px;margin:0 auto 16px;image-rendering:pixelated;mix-blend-mode:multiply}
+ol{margin:0;padding-left:1.5em}
+li+li{margin-top:6px}
+p{margin:0 0 12px}
+p:last-child{margin-bottom:0}
+.soft{color:var(--soft);font-size:16.5px}
+h2{font-size:23px;line-height:1.3;font-weight:400;margin:0 0 8px}
+h2.thin{font-size:58px;color:var(--blue);margin:2px 0 16px}
+.main{background:var(--blue);color:var(--cream);padding:14px 18px;width:100%;font-size:20px}
+.main:hover{background:var(--deep)}
+.plain{background:var(--sky);padding:12px 14px;width:100%}
+.plain:hover{background:var(--ice)}
+.plain[aria-pressed=true]{background:var(--navy);color:var(--cream)}
+button:disabled{opacity:.55;cursor:default}
+.text{background:none;padding:4px 0;color:var(--soft);text-decoration:underline;text-underline-offset:4px;font-size:16.5px}
+.row{margin-bottom:16px}
+.row>label,.row>.lab{display:flex;justify-content:space-between;margin-bottom:6px}
+.row output{color:var(--soft);font-variant-numeric:tabular-nums}
+select{width:100%;background:var(--ice);border:0;border-radius:0;padding:10px 12px}
+input[type=range]{appearance:none;width:100%;height:28px;margin:0;background:linear-gradient(var(--steel),var(--steel)) center/100% 4px no-repeat;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:16px;height:28px;background:var(--blue)}
+.sw{display:flex;align-items:center;justify-content:space-between;padding:7px 0;cursor:pointer}
+.sw input{appearance:none;width:52px;height:26px;background:var(--steel);position:relative;margin:0;cursor:pointer;flex:none}
+.sw input::after{content:"";position:absolute;width:22px;height:18px;background:var(--paper);top:4px;left:4px;transition:translate .15s}
+.sw input:checked{background:var(--blue)}
+.sw input:checked::after{translate:22px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap)}
+#note{margin:0;padding:14px 22px;background:var(--navy);color:var(--cream)}
+a{color:inherit}
+@media (max-height:640px){.code{width:196px;height:196px}.art{height:72px}}
+@media (prefers-reduced-motion:reduce){.sw input::after{transition:none}}
+</style>
+</head>
+<body>
+<section id="stage">
+  <canvas id="eyes" aria-hidden="true"></canvas>
+  <img id="pic" alt="手機傳來的即時畫面" hidden>
+  <p id="et" class="thin" role="status"></p>
+</section>
+<div id="bar">
+  <div id="use" role="status"><span id="lamp"></span><span id="ut"></span></div>
+  <div id="link"></div>
+</div>
+
+<aside>
+  <p id="note" role="alert" hidden></p>
+  <div id="first" class="page" hidden>
+    <div class="art" style="flex:1;min-height:90px;background:var(--steel)"><canvas id="brow" aria-hidden="true"></canvas></div>
+    <div class="pad" style="flex:none">
+      <h2 class="thin">先裝虛擬鏡頭</h2>
+      <p>裝一次就好。Zoom、Discord、OBS 和瀏覽器的鏡頭選單會多一個「Phone Camera」。</p>
+      <p class="soft">Windows 詢問時請按「是」。同一個 Wi-Fi 裡的手機也會因此連得到這台電腦。</p>
+      <p id="busy1" class="soft"></p>
+      <button class="text" id="skip">先不裝，只看畫面</button>
+    </div>
+    <button class="main" id="install">安裝</button>
+  </div>
+
+  <div class="tabs" role="tablist" id="tabs" hidden>
+    <button role="tab" id="t-link">連線</button>
+    <button role="tab" id="t-look">畫面</button>
+  </div>
+
+  <div id="p-link" class="page" role="tabpanel" hidden>
+    <div class="art"><canvas id="hand" aria-hidden="true"></canvas></div>
+    <div class="seg"><button id="m-wifi">Wi-Fi</button><button id="m-usb">USB 線</button><button id="m-app">裝 App</button></div>
+
+    <div id="wifi" class="pad">
+      <img id="qr" class="code" alt="手機連線用的 QR code">
+      <select id="ip" aria-label="電腦的網路位址" style="margin-bottom:14px"></select>
+      <p id="noip">這台電腦沒有連上網路。連上和手機一樣的 Wi-Fi，這裡會出現 QR code。</p>
+      <p>用手機上的 App 掃描，螢幕關掉也會繼續傳。</p>
+      <p class="soft">沒裝 App 就用手機相機掃，會開網頁版，螢幕要一直開著。第一次出現「不是私人連線」時，點「進階」，再點「繼續前往」。</p>
+    </div>
+
+    <div id="app" class="pad">
+      <img id="qr3" class="code" src="qr-app" alt="下載 App 用的 QR code">
+      <p>用手機相機掃描，下載並安裝「手機鏡頭」App。</p>
+      <p class="soft">手機會問能不能安裝這個來源的 App，請選允許。裝好後打開 App，再掃「Wi-Fi」那一頁的 QR code。</p>
+    </div>
+
+    <div id="usb" class="pad">
+      <div id="u-get">
+        <p>要先下載 Google 的 USB 工具，約 8 MB，一次就好。按下即表示同意 <a href="https://developer.android.com/studio/releases/platform-tools" target="_blank" rel="noopener">Android SDK 授權條款</a>。</p>
+        <button class="main" id="getadb">下載 USB 工具</button>
+      </div>
+      <div id="u-wait">
+        <ol>
+          <li>手機「設定」的「關於手機」，連點「版本號碼」7 次。</li>
+          <li>在「開發人員選項」打開「USB 偵錯」。</li>
+          <li>接上傳輸線，手機詢問時按「允許」。</li>
+        </ol>
+        <p class="soft" style="margin-top:12px" id="u-hint"></p>
+      </div>
+      <div id="u-ok">
+        <div id="u-app">
+          <p>手機接上了。裝 App 之後，手機螢幕可以關掉。</p>
+          <button class="main" id="putapp">把 App 裝到手機</button>
+        </div>
+        <p id="u-has">手機接上了，App 會在手機上打開。</p>
+        <button class="plain" id="open" style="margin-top:var(--gap)">在手機上重新打開</button>
+      </div>
+      <p id="busy2" class="soft" style="margin-top:12px"></p>
+      <h2 style="margin-top:22px">不開 USB 偵錯</h2>
+      <p class="soft">接上傳輸線，在手機的「網路共用」打開「USB 網路共用」，再掃這裡出現的 QR code。</p>
+      <img id="qr2" class="code" alt="有線連線用的 QR code">
+    </div>
+  </div>
+
+  <div id="p-look" class="page" role="tabpanel" hidden>
+    <div class="pad">
+    <div class="row"><label for="lens"><span>鏡頭</span></label><select id="lens"></select></div>
+    <div class="row"><div class="lab"><span>解析度</span></div><div class="seg" id="height"><button data-v="720">720p</button><button data-v="1080">1080p</button></div></div>
+    <div class="row"><div class="lab"><span>每秒張數</span></div><div class="seg" id="fps"><button data-v="15">15</button><button data-v="30">30</button><button data-v="60">60</button></div></div>
+    <div class="row" id="zoomrow"><label for="zoom"><span>縮放</span><output id="zoomv"></output></label><input type="range" id="zoom" step="0.1"></div>
+    <div class="row"><label for="quality"><span>畫質</span><output id="qualityv"></output></label><input type="range" id="quality" min="40" max="95" step="5"></div>
+    <label class="sw">左右翻轉<input type="checkbox" role="switch" id="mirror"></label>
+    <label class="sw">裁切填滿畫面<input type="checkbox" role="switch" id="fill"></label>
+    <label class="sw" id="torchrow">補光燈<input type="checkbox" role="switch" id="torch"></label>
+    <button class="text" id="remove" style="margin-top:10px">移除虛擬鏡頭</button>
+    <p class="soft" id="sure" hidden>其他程式會看不到 Phone Camera。 <button class="text" id="yes">確定移除</button></p>
+    </div>
+    <div class="two"><button class="plain" id="rotate">旋轉</button><button class="plain" id="pause">暫停</button></div>
+  </div>
+</aside>
+
+<script src="a/lines.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+let st = null, tab = 'link', mode = 'wifi', skipped = false, wasConnected = false, adbState = {}, hold = 0;
+
+const post = (p, b) => fetch(p, {method: 'POST', body: b === undefined ? '' : JSON.stringify(b)});
+const act = a => post('do/' + a).then(poll);
+async function set(patch) {
+  hold = Date.now() + 400;            // keep sliders from jumping back mid-drag
+  Object.assign(st.hub.settings, patch); paint();
+  await post('settings', patch);
+}
+
+function setSrc(img, src) { if (img.dataset.src !== src) { img.dataset.src = src; if (src) img.src = src; } img.hidden = !src; }
+function press(box, v) { for (const b of box.children) b.setAttribute('aria-pressed', b.dataset.v === String(v)); }
+function text(id, t) { if ($(id).textContent !== t) $(id).textContent = t; }
+
+function paint() {
+  const h = st.hub, s = h.settings, sys = st.system;
+  const needSetup = !(sys.driver && sys.firewall) && !skipped;
+  $('first').hidden = !needSetup;
+  $('tabs').hidden = needSetup;
+  $('p-link').hidden = needSetup || tab !== 'link';
+  $('p-look').hidden = needSetup || tab !== 'look';
+  $('t-link').setAttribute('aria-selected', tab === 'link');
+  $('t-look').setAttribute('aria-selected', tab === 'look');
+  const note = st.note || (st.lanErr ? '無法開啟連線用的網路埠，可能有另一個程式正在使用它。' : '');
+  $('note').hidden = !note; text('note', note);
+  text('busy1', st.busy); text('busy2', st.busy);
+  $('install').disabled = $('getadb').disabled = $('putapp').disabled = !!st.busy;
+
+  // stage
+  $('pic').hidden = !h.live; $('et').hidden = h.live;
+  text('et', !h.connected ? '等待手機' : s.paused ? '已暫停' : h.caps.hidden ? '手機頁面在背景' : '等待畫面');
+  document.body.classList.toggle('on', h.inUse);
+  text('ut', h.inUse ? '有程式正在使用鏡頭' : sys.driver ? '在 Zoom 或瀏覽器選「Phone Camera」，選單沒有就把那個程式重開' : '虛擬鏡頭還沒安裝');
+  text('link', h.connected ? `${h.caps.name || '手機'}，${h.via === 'usb' ? 'USB' : 'Wi-Fi'}` + (h.live ? `　${Math.round(h.fps)} fps　${h.mbps} Mbps` : '') : '');
+
+  // connect
+  $('m-wifi').setAttribute('aria-pressed', mode === 'wifi');
+  $('m-usb').setAttribute('aria-pressed', mode === 'usb');
+  $('m-app').setAttribute('aria-pressed', mode === 'app');
+  $('wifi').hidden = mode !== 'wifi'; $('usb').hidden = mode !== 'usb'; $('app').hidden = mode !== 'app';
+  const ad = st.addresses || [], air = ad.filter(a => a.kind !== 'usb'), wire = ad.find(a => a.kind === 'usb');
+  const sel = $('ip'), sig = JSON.stringify(air);
+  if (sel.dataset.sig !== sig) {
+    const old = sel.value; sel.dataset.sig = sig;
+    sel.replaceChildren(...air.map(a => new Option(`${a.name}（${a.ip}）`, a.ip)));
+    if (air.some(a => a.ip === old)) sel.value = old;
+  }
+  sel.hidden = air.length < 2; $('noip').hidden = air.length > 0;
+  setSrc($('qr'), sel.value ? 'qr?ip=' + sel.value : '');
+  setSrc($('qr2'), wire ? 'qr?ip=' + wire.ip : '');
+  if (st.adb.state !== 'checking') adbState = st.adb;
+  $('u-get').hidden = adbState.tool !== false;
+  $('u-wait').hidden = !adbState.tool || adbState.state === 'ready';
+  $('u-ok').hidden = adbState.state !== 'ready';
+  $('u-app').hidden = adbState.app; $('u-has').hidden = !adbState.app;
+  text('u-hint', adbState.state === 'unauthorized' ? '手機已接上，請在手機上按「允許 USB 偵錯」。' : adbState.state === 'error' ? 'USB 連線出了問題，請拔掉重插一次。' : '正在等手機接上。');
+
+  // look
+  const lens = $('lens'), cams = h.caps.cameras || [], csig = JSON.stringify(cams);
+  if (lens.dataset.sig !== csig) {
+    lens.dataset.sig = csig;
+    lens.replaceChildren(...(cams.length ? cams.map(c => new Option(c.label, c.id)) : [new Option('後鏡頭', 'environment'), new Option('前鏡頭', 'user')]));
+  }
+  if (document.activeElement !== lens) lens.value = cams.length ? (s.device || h.caps.current) : s.facing;
+  press($('height'), s.height); press($('fps'), s.fps);
+  const z = h.caps.zoomMax > h.caps.zoomMin;
+  $('zoomrow').hidden = !z;
+  if (z) { $('zoom').min = h.caps.zoomMin; $('zoom').max = Math.min(h.caps.zoomMax, 10); $('zoom').value = s.zoom; text('zoomv', s.zoom.toFixed(1) + '×'); }
+  $('quality').value = s.quality; text('qualityv', s.quality + '%');
+  $('mirror').checked = s.mirror; $('fill').checked = s.fill; $('torch').checked = s.torch;
+  $('torchrow').hidden = !h.caps.torch;
+  text('pause', s.paused ? '繼續' : '暫停'); $('pause').setAttribute('aria-pressed', s.paused);
+  $('remove').hidden = !sys.driver;
+}
+
+let polling = false;
+async function poll() {
+  if (polling) return;
+  polling = true;
+  try {
+    const n = await (await fetch('state')).json();
+    if (st && Date.now() < hold) n.hub.settings = st.hub.settings;
+    const first = !st;
+    st = n;
+    if (first && st.usb && !st.addresses.some(a => a.kind !== 'usb')) mode = 'usb';
+    if (st.hub.connected !== wasConnected) { wasConnected = st.hub.connected; tab = wasConnected ? 'look' : 'link'; }
+    paint();
+  } catch {} finally { polling = false; }
+}
+
+let no = 0, url = '';
+async function pictures() {
+  for (;;) {
+    try {
+      const r = await fetch('frame?after=' + no);
+      no = +r.headers.get('X-No') || no;
+      if (r.status === 200) {
+        const u = URL.createObjectURL(await r.blob());
+        $('pic').src = u;
+        try { await $('pic').decode(); } catch {}
+        if (url) URL.revokeObjectURL(url);
+        url = u;
+      }
+    } catch { await new Promise(r => setTimeout(r, 500)); }
+  }
+}
+
+$('install').onclick = () => act('setup');
+$('skip').onclick = () => { skipped = true; act('skip'); };
+$('t-link').onclick = () => { tab = 'link'; paint(); };
+$('t-look').onclick = () => { tab = 'look'; paint(); };
+$('m-wifi').onclick = () => { mode = 'wifi'; paint(); };
+$('m-usb').onclick = () => { mode = 'usb'; paint(); act('usb'); };
+$('m-app').onclick = () => { mode = 'app'; paint(); };
+$('putapp').onclick = () => act('put-app');
+$('ip').onchange = paint;
+$('getadb').onclick = () => act('get-adb');
+$('open').onclick = () => act('usb-open');
+$('lens').onchange = e => { const v = e.target.value; e.target.blur(); set(v === 'environment' || v === 'user' ? {facing: v, device: '', zoom: 1, torch: false} : {device: v, zoom: 1, torch: false}); };
+for (const k of ['height', 'fps']) $(k).onclick = e => { if (e.target.dataset.v) set({[k]: +e.target.dataset.v}); };
+for (const k of ['zoom', 'quality']) $(k).oninput = e => set({[k]: +e.target.value});
+for (const k of ['mirror', 'fill', 'torch']) $(k).onchange = e => set({[k]: e.target.checked});
+$('rotate').onclick = () => set({rotate: (st.hub.settings.rotate + 90) % 360});
+$('pause').onclick = () => set({paused: !st.hub.settings.paused});
+$('remove').onclick = () => { $('sure').hidden = false; };
+$('yes').onclick = () => { $('sure').hidden = true; skipped = false; act('remove'); };
+new Lines($('eyes'), {src: 'a/eyes.webp', ink: '#f3ebdc', zoom: 1.5, at: [.5, .42], put: [.5, .42], eyes: {lid: 'a/eyes-lid.webp', iris: [[.3781, .5157, .024], [.6394, .4537, .0261]]}});
+new Lines($('hand'), {src: 'a/hand.webp', ink: '#44659c', pitch: 4, zoom: .66, at: [.5, .5], shade: true});
+new Lines($('brow'), {src: 'a/brow.webp', ink: '#1a2641', pitch: 4, at: [.5, .55], shade: true});
+poll(); setInterval(poll, 500); pictures();
+</script>
+</body>
+</html>
