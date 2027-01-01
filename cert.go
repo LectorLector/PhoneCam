@@ -60,7 +60,7 @@ func openCerts(dir string) (*certStore, error) {
 		return nil, err
 	}
 	sum := sha256.Sum256(pub)
-	c.pin = base64.RawURLEncoding.EncodeToString(sum[:])
+	c.pin = base64.RawURLEncoding.EncodeToString(sum[:16]) // 128 bits are plenty, and a short code is easier to scan
 	return c, nil
 }
 

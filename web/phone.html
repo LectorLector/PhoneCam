@@ -67,7 +67,7 @@ button:focus-visible{outline:3px solid var(--navy);outline-offset:-3px}
   <button id="pause" aria-pressed="false">暫停</button>
   <button id="dim">螢幕變黑</button>
 </nav>
-<a id="app" href="https://github.com/LectorLector/PhoneCam/releases/latest/download/PhoneCam.apk">裝 App 就能關掉螢幕</a>
+<a id="app" href="https://github.com/LectorLector/PhoneCam/releases/latest/download/PhoneCam.apk">改用 App，螢幕可以關掉</a>
 <button id="dark">傳送中，點一下恢復畫面</button>
 <script src="/a/lines.js"></script>
 <script>
@@ -312,6 +312,8 @@ if (!key) fatal('缺少連線資料', '請用電腦上「手機鏡頭」視窗�
 else if (!navigator.mediaDevices) fatal('這個瀏覽器不能用相機', '請改用 Chrome 開啟。如果是從 LINE 或其他 App 裡開的，請選「用瀏覽器開啟」。');
 else { start(); setInterval(housekeeping, 500); pump(performance.now()); }
 $('app').hidden = !/Android/.test(navigator.userAgent);
+// Opens the app and hands over this computer; without the app, Chrome goes to the download instead.
+$('app').href = `intent://${location.host}/${location.search}#Intent;scheme=phonecam;package=com.lector.phonecam;S.browser_fallback_url=${encodeURIComponent($('app').href)};end`;
 new Lines($('brow'), {src: '/a/brow.webp', ink: '#f3ebdc', pitch: 4, zoom: 1.05, at: [.5, .55]});
 </script>
 </body>

@@ -46,7 +46,7 @@ final class Link {
     /** Reads the address in the QR code. Returns null if it is some other QR code. */
     static Link parse(String text) {
         try {
-            URI u = new URI(text.trim());
+            URI u = new URI(text.trim().replaceFirst("^phonecam://", "https://")); // the web page hands over with our own scheme
             String k = null, p = null;
             for (String part : String.valueOf(u.getRawQuery()).split("&")) {
                 if (part.startsWith("k=")) k = part.substring(2);
@@ -54,7 +54,7 @@ final class Link {
             }
             if (k == null || !k.matches("[0-9a-f]{16,64}")) return null;
             if ("http".equals(u.getScheme()) && "127.0.0.1".equals(u.getHost())) return usb(k);
-            if (!"https".equals(u.getScheme()) || u.getPort() != PORT || p == null || !p.matches("[A-Za-z0-9_-]{43}")) return null;
+            if (!"https".equals(u.getScheme()) || u.getPort() != PORT || p == null || !p.matches("[A-Za-z0-9_-]{22}")) return null;
             if (!String.valueOf(u.getHost()).matches("[0-9.]{7,15}")) return null;
             return new Link("https://" + u.getHost() + ":" + PORT, k, p);
         } catch (Exception e) {
@@ -101,6 +101,7 @@ final class Link {
 
     static String pinOf(X509Certificate cert) throws Exception {
         byte[] d = MessageDigest.getInstance("SHA-256").digest(cert.getPublicKey().getEncoded());
+        d = java.util.Arrays.copyOf(d, 16);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(d);
     }
 

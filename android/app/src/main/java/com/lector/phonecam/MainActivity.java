@@ -26,20 +26,10 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import com.google.zxing.BarcodeFormat;
-import com.google.zxing.BinaryBitmap;
-import com.google.zxing.DecodeHintType;
-import com.google.zxing.PlanarYUVLuminanceSource;
-import com.google.zxing.ReaderException;
-import com.google.zxing.common.HybridBinarizer;
-import com.google.zxing.qrcode.QRCodeReader;
 
 import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.util.Collections;
-import java.util.EnumMap;
-import java.util.Map;
 
 public class MainActivity extends Activity {
     private static final int CREAM = 0xfff3ebdc, ICE = 0xffd0e0e6, SKY = 0xffa6c5dd, STEEL = 0xff8ca2ca,
@@ -56,6 +46,8 @@ public class MainActivity extends Activity {
     private Runnable afterGrant;
 
     // scanning
+    private int looks;
+    private volatile long otherCode;
     private HandlerThread eyes;
     private Lens lens;
     private final Frame seen = new Frame();
@@ -93,7 +85,7 @@ public class MainActivity extends Activity {
             go(l);
             return;
         }
-        new AlertDialog.Builder(this).setTitle("把鏡頭傳到這台電腦？").setMessage("是你剛剛用 USB 線接上的電腦才按「連線」。")
+        new AlertDialog.Builder(this).setTitle("把鏡頭傳到這台電腦？").setMessage("是你自己的電腦才按「連線」。")
                 .setPositiveButton("連線", (d, w) -> go(l)).setNegativeButton("取消", null).show();
     }
 
@@ -149,6 +141,7 @@ public class MainActivity extends Activity {
             }
         });
         Settings s = new Settings();
+        s.height = 1080; // small squares need the detail
         new Handler(eyes.getLooper()).post(() -> lens.open(s));
         refresh();
     }
@@ -168,16 +161,13 @@ public class MainActivity extends Activity {
 
     private void look(Image i) {
         Lens.copy(i, seen);
-        int w = seen.width, h = seen.height, side = h;
-        Map<DecodeHintType, Object> hints = new EnumMap<>(DecodeHintType.class);
-        hints.put(DecodeHintType.POSSIBLE_FORMATS, Collections.singletonList(BarcodeFormat.QR_CODE));
-        try {
-            PlanarYUVLuminanceSource src = new PlanarYUVLuminanceSource(seen.y, seen.yStride, h, (w - side) / 2, 0, side, side, false);
-            Link l = Link.parse(new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(src)), hints).getText());
-            if (l != null) ui.post(() -> {
+        String found = Scan.read(seen, looks++);
+        if (found != null) {
+            Link l = Link.parse(found);
+            if (l == null) otherCode = android.os.SystemClock.elapsedRealtime();
+            else ui.post(() -> {
                 if (scanning) go(l);
             });
-        } catch (ReaderException | ArrayIndexOutOfBoundsException | IllegalArgumentException ignored) { // nothing there yet
         }
         if (reading) return;
         // An upright picture of the same thing, so aiming is easy.
@@ -233,7 +223,7 @@ public class MainActivity extends Activity {
         show(dot, sending);
         show(hint, on);
         text(scan, scanning ? "取消" : "掃描電腦上的 QR code");
-        text(state, !on ? scanning ? "對準電腦上的 QR code" : StreamService.ended.isEmpty() ? "還沒連線" : StreamService.ended
+        text(state, !on ? scanning ? android.os.SystemClock.elapsedRealtime() - otherCode < 3000 ? "這不是連線用的，請在電腦點「Wi-Fi」" : "對準電腦上的 QR code" : StreamService.ended.isEmpty() ? "還沒連線" : StreamService.ended
                 : !s.trouble.isEmpty() ? s.trouble : !s.linked ? "正在找電腦" : set.paused ? "已暫停" : "正在傳到電腦");
         text(rate, sending ? (s.link.isUsb() ? "USB  " : "Wi-Fi  ") + s.fps + " fps" : "");
         if (on) {
@@ -367,6 +357,7 @@ public class MainActivity extends Activity {
         again = key("連到上次的電腦", SKY, v -> {
             Link l = Link.parse(store.getString("link", ""));
             if (l != null) go(l);
+            else ask(this::startScan); // saved by an older version
         });
         side.addView(again, block(64, 0));
         scan = key("", BLUE, v -> {

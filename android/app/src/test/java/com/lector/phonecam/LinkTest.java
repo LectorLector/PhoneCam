@@ -6,13 +6,14 @@ import org.junit.Assume;
 import org.junit.Test;
 
 public class LinkTest {
-    private static final String P = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", K = "0123456789abcdef";
+    private static final String P = "AAAAAAAAAAAAAAAAAAAAAA", K = "0123456789abcdef";
 
     @Test public void readsOnlyOurCodes() {
         assertEquals("https://192.168.1.5:47810", Link.parse("https://192.168.1.5:47810/?k=" + K + "&p=" + P).base);
         assertTrue(Link.parse("http://127.0.0.1:47810/?k=" + K).isUsb());
         for (String bad : new String[]{"hello", "https://192.168.1.5:47810/?k=" + K, "https://evil.example:47810/?k=" + K + "&p=" + P,
                 "http://192.168.1.5:47810/?k=" + K + "&p=" + P, "https://192.168.1.5:80/?k=" + K + "&p=" + P}) assertNull(bad, Link.parse(bad));
+        assertEquals("https://192.168.1.5:47810", Link.parse("phonecam://192.168.1.5:47810/?k=" + K + "&p=" + P).base);
         Link l = Link.parse("https://10.0.0.2:47810/?k=" + K + "&p=" + P);
         assertEquals(l.text(), Link.parse(l.text()).text());
     }

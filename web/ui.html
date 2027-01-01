@@ -39,8 +39,8 @@ aside{grid-row:1/3;grid-column:2;display:flex;flex-direction:column;min-height:0
 .seg button{background:var(--ice);padding:11px 4px}
 .seg button:hover{background:var(--sky)}
 .seg button[aria-pressed=true]{background:var(--blue);color:var(--cream)}
-.art{position:relative;background:var(--ice);height:132px;flex:none;overflow:hidden}
-.code{display:block;width:232px;height:232px;margin:0 auto 16px;image-rendering:pixelated;mix-blend-mode:multiply}
+.art{position:relative;background:var(--ice);height:104px;flex:none;overflow:hidden}
+.code{display:block;width:264px;height:264px;margin:14px auto 30px;image-rendering:pixelated}
 ol{margin:0;padding-left:1.5em}
 li+li{margin-top:6px}
 p{margin:0 0 12px}
@@ -69,7 +69,7 @@ input[type=range]::-webkit-slider-thumb{appearance:none;width:16px;height:28px;b
 .two{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap)}
 #note{margin:0;padding:14px 22px;background:var(--navy);color:var(--cream)}
 a{color:inherit}
-@media (max-height:640px){.code{width:196px;height:196px}.art{height:72px}}
+@media (max-height:640px){.art{height:72px}}
 @media (prefers-reduced-motion:reduce){.sw input::after{transition:none}}
 </style>
 </head>
@@ -116,7 +116,7 @@ a{color:inherit}
     </div>
 
     <div id="app" class="pad">
-      <img id="qr3" class="code" src="qr-app" alt="下載 App 用的 QR code">
+      <img id="qr3" class="code" alt="下載 App 用的 QR code">
       <p>用手機相機掃描，下載並安裝「手機鏡頭」App。</p>
       <p class="soft">手機會問能不能安裝這個來源的 App，請選允許。裝好後打開 App，再掃「Wi-Fi」那一頁的 QR code。</p>
     </div>
@@ -181,6 +181,8 @@ async function set(patch) {
 }
 
 function setSrc(img, src) { if (img.dataset.src !== src) { img.dataset.src = src; if (src) img.src = src; } img.hidden = !src; }
+// Every module of the code gets the same whole number of screen pixels.
+for (const i of document.querySelectorAll('.code')) i.onload = () => { const n = i.naturalWidth, d = devicePixelRatio || 1; i.style.width = i.style.height = n * Math.floor(272 * d / n) / d + 'px'; };
 function press(box, v) { for (const b of box.children) b.setAttribute('aria-pressed', b.dataset.v === String(v)); }
 function text(id, t) { if ($(id).textContent !== t) $(id).textContent = t; }
 
@@ -219,6 +221,7 @@ function paint() {
   }
   sel.hidden = air.length < 2; $('noip').hidden = air.length > 0;
   setSrc($('qr'), sel.value ? 'qr?ip=' + sel.value : '');
+  setSrc($('qr3'), 'qr-app');
   setSrc($('qr2'), wire ? 'qr?ip=' + wire.ip : '');
   if (st.adb.state !== 'checking') adbState = st.adb;
   $('u-get').hidden = adbState.tool !== false;
@@ -297,7 +300,7 @@ $('pause').onclick = () => set({paused: !st.hub.settings.paused});
 $('remove').onclick = () => { $('sure').hidden = false; };
 $('yes').onclick = () => { $('sure').hidden = true; skipped = false; act('remove'); };
 new Lines($('eyes'), {src: 'a/eyes.webp', ink: '#f3ebdc', zoom: 1.5, at: [.5, .42], put: [.5, .42], eyes: {lid: 'a/eyes-lid.webp', iris: [[.3781, .5157, .024], [.6394, .4537, .0261]]}});
-new Lines($('hand'), {src: 'a/hand.webp', ink: '#44659c', pitch: 4, zoom: .66, at: [.5, .5], shade: true});
+new Lines($('hand'), {src: 'a/hand.webp', ink: '#44659c', pitch: 4, zoom: .54, at: [.5, .5], shade: true});
 new Lines($('brow'), {src: 'a/brow.webp', ink: '#1a2641', pitch: 4, at: [.5, .55], shade: true});
 poll(); setInterval(poll, 500); pictures();
 </script>

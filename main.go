@@ -12,8 +12,8 @@ import (
 
 const (
 	appTitle = "手機鏡頭"
-	version  = "1.1.0"
-	appCode  = 1     // versionCode of the bundled Android app
+	version  = "1.1.1"
+	appCode  = 2     // versionCode of the bundled Android app
 	lanPort  = 47810 // HTTPS, phones on Wi-Fi or USB tethering
 	uiPort   = 47811 // HTTP, loopback only, desktop window
 	usbPort  = 47812 // HTTP, loopback only, target of "adb reverse"

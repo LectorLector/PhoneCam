@@ -119,7 +119,7 @@ func TestCertsShareOneKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, err := openCerts(dir)
-	if err != nil || a.pin != b.pin || len(a.pin) != 43 {
+	if err != nil || a.pin != b.pin || len(a.pin) != 22 {
 		t.Fatal("the key must survive a restart", err)
 	}
 	one, err := selfSigned(net.ParseIP("192.168.1.2"), a.key)

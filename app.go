@@ -13,6 +13,7 @@ import (
 	"image"
 	"image/color"
 	"image/jpeg"
+	"image/png"
 	"io"
 	"log"
 	"net"
@@ -170,20 +171,26 @@ func sendArt(w http.ResponseWriter, r *http.Request) {
 	http.NotFound(w, r)
 }
 
+// sendQR draws one pixel per module and no margin. The window enlarges it by a whole number of
+// screen pixels: uneven modules are what cameras fail on.
 func sendQR(w http.ResponseWriter, text string) {
-	q, err := qrcode.New(text, qrcode.Medium)
+	q, err := qrcode.New(text, qrcode.Low)
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
 	}
-	q.ForegroundColor = color.RGBA{0x1a, 0x26, 0x41, 0xff}
-	png, err := q.PNG(512)
-	if err != nil {
-		http.Error(w, err.Error(), 500)
-		return
+	q.DisableBorder = true
+	bits := q.Bitmap()
+	img := image.NewNRGBA(image.Rect(0, 0, len(bits), len(bits)))
+	for y, row := range bits {
+		for x, dark := range row {
+			if dark {
+				img.SetNRGBA(x, y, color.NRGBA{0x10, 0x18, 0x2c, 0xff})
+			}
+		}
 	}
 	w.Header().Set("Content-Type", "image/png")
-	w.Write(png)
+	png.Encode(w, img)
 }
 
 // ---- phone side ----
